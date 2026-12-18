@@ -1,5 +1,5 @@
-import { User } from "../models/user.model.js";
 import bcrypt from "bcrypt";
+import { userRepository } from "../repositories/auth.repo.js";
 
 interface RegisterUserInput {
   name: string;
@@ -12,17 +12,27 @@ async function registerUser(data: RegisterUserInput) {
 
   const passwordHash = await bcrypt.hash(password, 10);
 
-  const user = new User({
+  return userRepository.create({
     name,
     email,
     passwordHash,
   });
+}
 
-  const newUser = await user.save();
-
-  return newUser;
+async function loginUser(email: string, password: string) {
+  const user = await userRepository.findUserWithPassword(email);
+  if (!user) {
+    throw new Error("Invalid email or password");
+  }
+  const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
+  if (!isPasswordValid) {
+    throw new Error("Invalid email or password");
+  }
+  console.log("User logged in successfully:", user);
+  return user;
 }
 
 export const authService = {
   registerUser,
+  loginUser,
 };

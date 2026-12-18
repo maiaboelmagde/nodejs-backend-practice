@@ -1,11 +1,10 @@
-// src/models/session.model.ts 
 import mongoose, { Schema, type Document } from "mongoose";
 
 export interface ISession extends Document {
   userId: mongoose.Types.ObjectId;
   refreshTokenHash: string;
   expiresAt: Date;
-  revokeAt: Date | null;
+  revokedAt: Date | null;
   lastUsedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -27,7 +26,7 @@ const sessionSchema = new Schema<ISession>(
       type: Date,
       required: [true, "Expiration date is required"],
     },
-    revokeAt: {
+    revokedAt: {
       type: Date,
       default: null,
     },

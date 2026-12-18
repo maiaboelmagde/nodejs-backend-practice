@@ -1,6 +1,5 @@
-
 import type { Request, Response } from "express";
-import { registerSchema } from "../validators/auth.validation.js";
+import { loginSchema, registerSchema } from "../validators/auth.validation.js";
 import { authService } from "../services/auth.service.js";
 
 async function registerUser(req: Request, res: Response) {
@@ -43,6 +42,28 @@ async function registerUser(req: Request, res: Response) {
   }
 }
 
+async function loginUser(req: Request, res: Response) {
+  const result = loginSchema.safeParse(req.body);
+  if (result.success === false) {
+    return res.status(400).json({
+      message: "Invalid input",
+      errors: result.error.issues,
+    });
+  }
+  try {
+    const login = await authService.loginUser(result.data.email, result.data.password);
+    return res.status(200).json({
+      message: "Login successful",
+      user: login,
+    });
+  } catch (e: unknown) {
+    return res.status(401).json({
+      message: e instanceof Error ? e.message : "An unknown error occurred",
+    });
+  }
+}
+
 export const authController = {
   registerUser,
+  loginUser,
 };

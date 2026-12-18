@@ -3,8 +3,7 @@ import { authController } from "../controllers/auth.controller.js";
 
 const router = Router();
 
-// url-base/auth/register
-// body: { name:"", email:"", password: "" }
 router.post("/register", authController.registerUser);
+router.post("/login", authController.loginUser);
 
 export default router;
