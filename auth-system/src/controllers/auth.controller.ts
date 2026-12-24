@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { loginSchema, registerSchema } from "../validators/auth.validation.js";
 import { authService } from "../services/auth.service.js";
+import { sessionService } from "../services/session.service.js";
 
 async function registerUser(req: Request, res: Response) {
   const result = registerSchema.safeParse(req.body);
@@ -52,9 +53,28 @@ async function loginUser(req: Request, res: Response) {
   }
   try {
     const login = await authService.loginUser(result.data.email, result.data.password);
+
+    const refreshToken = sessionService.generateRefreshToken();
+    const refreshTokenHash = sessionService.hashRefreshToken(refreshToken);
+    const session = await sessionService.createSession(login._id, refreshTokenHash);
+    const accessToken = sessionService.generateAccessToken(login._id, session._id);
+    res.cookie('refreshToken', refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      path: '/api/auth/refresh',
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+    });
+
     return res.status(200).json({
       message: "Login successful",
-      user: login,
+      accessToken,
+      user: {
+        id: login._id,
+        name: login.name,
+        email: login.email,
+        role: login.role,
+      },
     });
   } catch (e: unknown) {
     return res.status(401).json({
