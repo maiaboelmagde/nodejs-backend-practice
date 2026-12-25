@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import { loginSchema, registerSchema } from "../validators/auth.validation.js";
 import { authService } from "../services/auth.service.js";
-import { sessionService } from "../services/session.service.js";
+import { RefreshTokenError, sessionService } from "../services/session.service.js";
 
 async function registerUser(req: Request, res: Response) {
   const result = registerSchema.safeParse(req.body);
@@ -83,7 +83,68 @@ async function loginUser(req: Request, res: Response) {
   }
 }
 
+const refreshCookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "strict" as const,
+  path: "/api/auth/refresh",
+  maxAge: 7 * 24 * 60 * 60 * 1000,
+};
+
+async function refreshToken(req: Request, res: Response) {
+  // 1. Read the raw refresh token from the cookie
+  const rawRefreshToken = req.cookies?.refreshToken;
+
+  if (
+    typeof rawRefreshToken !== "string" ||
+    !rawRefreshToken
+  ) {
+    return res.status(401).json({
+      message: "Refresh token is missing",
+    });
+  }
+
+  try {
+    // 2. Hash the old refresh token
+    const oldRefreshTokenHash =
+      sessionService.hashRefreshToken(rawRefreshToken);
+
+    // 3. Execute the refresh flow
+    const result = await sessionService.refreshSession(
+      oldRefreshTokenHash
+    );
+
+    // 4. Replace the old cookie with the new one
+    const remainingTime =
+      result.expiresAt.getTime() - Date.now();
+
+    res.cookie("refreshToken", result.refreshToken, {
+      ...refreshCookieOptions,
+      maxAge: Math.max(0, remainingTime),
+    });
+
+    // 5. Return the new access token
+    return res.status(200).json({
+      message: "Token refreshed successfully",
+      accessToken: result.accessToken,
+    });
+  } catch (error: unknown) {
+    if (error instanceof RefreshTokenError) {
+      return res.status(401).json({
+        message: error.message,
+      });
+    }
+
+    console.error("Refresh token error:", error);
+
+    return res.status(500).json({
+      message: "Internal server error",
+    });
+  }
+}
+
 export const authController = {
   registerUser,
   loginUser,
+  refreshToken,
 };

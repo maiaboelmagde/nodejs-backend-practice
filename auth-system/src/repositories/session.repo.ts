@@ -1,26 +1,74 @@
 import mongoose from "mongoose";
 import { Session } from "../models/session.model.js";
 
-const findSessionByRefreshTokenHash = async (refreshTokenHash: string) => {
-    return Session.findOne({ refreshTokenHash });
+const findSessionByRefreshTokenHash = async (
+  refreshTokenHash: string
+) => {
+  return Session.findOne({ refreshTokenHash });
 };
 
-const createSession = (userId: mongoose.Types.ObjectId, refreshTokenHash: string, expiresAt: Date) => {
-    const newSession = new Session({ userId, refreshTokenHash, expiresAt });
-    return newSession.save();
-}
+const createSession = (
+  userId: mongoose.Types.ObjectId,
+  refreshTokenHash: string,
+  expiresAt: Date
+) => {
+  const newSession = new Session({
+    userId,
+    refreshTokenHash,
+    expiresAt,
+  });
 
-const updateSession = (sessionId: string, updates: Partial<{ revokedAt: Date | null; lastUsedAt: Date | null }>) => {
-    return Session.findByIdAndUpdate(sessionId, updates, { new: true, runValidators: true });
-}
+  return newSession.save();
+};
 
-const revokeSession = (sessionId: string, revokedAtDate: Date) => {
-    return updateSession(sessionId, { revokedAt: revokedAtDate });
-}
+const rotateRefreshToken = async (
+  sessionId: mongoose.Types.ObjectId,
+  oldRefreshTokenHash: string,
+  newRefreshTokenHash: string
+) => {
+  const now = new Date();
+
+  return Session.findOneAndUpdate(
+    {
+      _id: sessionId,
+      refreshTokenHash: oldRefreshTokenHash,
+      revokedAt: null,
+      expiresAt: { $gt: now },
+    },
+    {
+      $set: {
+        refreshTokenHash: newRefreshTokenHash,
+        lastUsedAt: now,
+      },
+    },
+    {
+      new: true,
+      runValidators: true,
+    }
+  );
+};
+
+const revokeSession = async (
+  sessionId: mongoose.Types.ObjectId
+) => {
+  return Session.findOneAndUpdate(
+    {
+      _id: sessionId,
+      revokedAt: null,
+    },
+    {
+      $set: { revokedAt: new Date() },
+    },
+    {
+      new: true,
+      runValidators: true,
+    }
+  );
+};
 
 export const sessionRepository = {
-    findSessionByRefreshTokenHash,
-    createSession,
-    updateSession,
-    revokeSession
+  findSessionByRefreshTokenHash,
+  createSession,
+  rotateRefreshToken,
+  revokeSession,
 };
