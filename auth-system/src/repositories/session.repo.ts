@@ -48,16 +48,18 @@ const rotateRefreshToken = async (
   );
 };
 
-const revokeSession = async (
-  sessionId: mongoose.Types.ObjectId
+const revokeSessionByRefreshTokenHash = async (
+  refreshTokenHash: string
 ) => {
   return Session.findOneAndUpdate(
     {
-      _id: sessionId,
+      refreshTokenHash,
       revokedAt: null,
     },
     {
-      $set: { revokedAt: new Date() },
+      $set: {
+        revokedAt: new Date(),
+      },
     },
     {
       new: true,
@@ -70,5 +72,5 @@ export const sessionRepository = {
   findSessionByRefreshTokenHash,
   createSession,
   rotateRefreshToken,
-  revokeSession,
+  revokeSessionByRefreshTokenHash,
 };

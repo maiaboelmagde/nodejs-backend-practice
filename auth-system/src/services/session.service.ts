@@ -108,6 +108,12 @@ const refreshSession = async (oldRefreshTokenHash: string) => {
   };
 };
 
+const logout = async (refreshTokenHash: string) => {
+  await sessionRepository.revokeSessionByRefreshTokenHash(
+    refreshTokenHash
+  );
+};
+
 export const sessionService = {
   generateRefreshToken,
   hashRefreshToken,
@@ -115,4 +121,5 @@ export const sessionService = {
   generateAccessToken,
   validateRefreshToken,
   refreshSession,
+  logout,
 };

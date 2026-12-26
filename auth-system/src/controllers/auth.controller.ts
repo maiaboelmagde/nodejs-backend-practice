@@ -3,6 +3,15 @@ import { loginSchema, registerSchema } from "../validators/auth.validation.js";
 import { authService } from "../services/auth.service.js";
 import { RefreshTokenError, sessionService } from "../services/session.service.js";
 
+const refreshCookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "strict" as const,
+  path: "/api/auth",
+  maxAge: 7 * 24 * 60 * 60 * 1000,
+};
+
+
 async function registerUser(req: Request, res: Response) {
   const result = registerSchema.safeParse(req.body);
 
@@ -58,13 +67,7 @@ async function loginUser(req: Request, res: Response) {
     const refreshTokenHash = sessionService.hashRefreshToken(refreshToken);
     const session = await sessionService.createSession(login._id, refreshTokenHash);
     const accessToken = sessionService.generateAccessToken(login._id, session._id);
-    res.cookie('refreshToken', refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      path: '/api/auth/refresh',
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-    });
+    res.cookie('refreshToken', refreshToken, refreshCookieOptions);
 
     return res.status(200).json({
       message: "Login successful",
@@ -83,13 +86,6 @@ async function loginUser(req: Request, res: Response) {
   }
 }
 
-const refreshCookieOptions = {
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: "strict" as const,
-  path: "/api/auth/refresh",
-  maxAge: 7 * 24 * 60 * 60 * 1000,
-};
 
 async function refreshToken(req: Request, res: Response) {
   // 1. Read the raw refresh token from the cookie
@@ -143,8 +139,41 @@ async function refreshToken(req: Request, res: Response) {
   }
 }
 
+async function logoutUser(req: Request, res: Response) {
+  const rawRefreshToken = req.cookies?.refreshToken;
+  
+  if (
+    typeof rawRefreshToken !== "string" ||
+    !rawRefreshToken
+  ) {
+    return res.status(401).json({
+      message: "Refresh token is missing",
+    });
+  }
+
+  try {
+    const refreshTokenHash =
+      sessionService.hashRefreshToken(rawRefreshToken);
+
+    await sessionService.logout(refreshTokenHash);
+
+    res.clearCookie("refreshToken", refreshCookieOptions);
+
+    return res.status(200).json({
+      message: "Logged out successfully",
+    });
+  } catch (error: unknown) {
+    console.error("Logout error:", error);
+
+    return res.status(500).json({
+      message: "Internal server error",
+    });
+  }
+}
+
 export const authController = {
   registerUser,
   loginUser,
   refreshToken,
+  logoutUser,
 };
