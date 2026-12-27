@@ -7,6 +7,16 @@ const findSessionByRefreshTokenHash = async (
   return Session.findOne({ refreshTokenHash });
 };
 
+const findActiveSessionById = async (sessionId: mongoose.Types.ObjectId,userId: mongoose.Types.ObjectId) => {
+  const now = new Date();
+  return Session.findOne({
+    _id: sessionId,
+    userId,
+    revokedAt: null,
+    expiresAt: { $gt: now },
+  });
+};
+
 const createSession = (
   userId: mongoose.Types.ObjectId,
   refreshTokenHash: string,
@@ -70,7 +80,11 @@ const revokeSessionByRefreshTokenHash = async (
 
 export const sessionRepository = {
   findSessionByRefreshTokenHash,
+  findActiveSessionById,
   createSession,
   rotateRefreshToken,
   revokeSessionByRefreshTokenHash,
 };
+
+
+

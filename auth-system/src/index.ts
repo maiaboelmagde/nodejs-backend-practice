@@ -3,6 +3,7 @@ import express from "express";
 import { connectDB } from "./config/db.js";
 import AuthRoutes from "./routes/auth.routes.js";
 import cookieParser from "cookie-parser";
+import { authenticate } from "./middlewares/authenticate.middleware.js";
 const app = express();
 
 await connectDB();

@@ -130,9 +130,6 @@ async function refreshToken(req: Request, res: Response) {
         message: error.message,
       });
     }
-
-    console.error("Refresh token error:", error);
-
     return res.status(500).json({
       message: "Internal server error",
     });
@@ -141,7 +138,7 @@ async function refreshToken(req: Request, res: Response) {
 
 async function logoutUser(req: Request, res: Response) {
   const rawRefreshToken = req.cookies?.refreshToken;
-  
+
   if (
     typeof rawRefreshToken !== "string" ||
     !rawRefreshToken
@@ -163,12 +160,21 @@ async function logoutUser(req: Request, res: Response) {
       message: "Logged out successfully",
     });
   } catch (error: unknown) {
-    console.error("Logout error:", error);
-
     return res.status(500).json({
       message: "Internal server error",
     });
   }
+}
+
+async function getMe(req: Request, res: Response) {
+  const userId = req.auth.userId;
+  const sessionId = req.auth.sessionId;
+  res.status(200).json({
+   "Current user info": {
+      userId,
+      sessionId,
+    }
+  });
 }
 
 export const authController = {
@@ -176,4 +182,5 @@ export const authController = {
   loginUser,
   refreshToken,
   logoutUser,
+  getMe
 };
